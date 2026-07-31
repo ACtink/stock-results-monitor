@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Wire — NSE Financial Results</title>
+<style>
+  :root{
+    --bg: #0A0C10;
+    --panel: #12151B;
+    --panel-hover: #171B23;
+    --border: #232833;
+    --text: #E5E3DA;
+    --text-dim: #8B92A0;
+    --text-faint: #565D6B;
+    --accent: #D4A73C;
+    --accent-dim: #7A612C;
+    --new-tag: #4FD1C5;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg); color:var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .mono{ font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
+
+  /* ambient scanline texture */
+  body::before{
+    content:"";
+    position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:repeating-linear-gradient(
+      to bottom, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px,
+      transparent 1px, transparent 3px
+    );
+  }
+
+  header{
+    position:sticky; top:0; z-index:10;
+    background:rgba(10,12,16,0.92);
+    backdrop-filter: blur(6px);
+    border-bottom:1px solid var(--border);
+    padding:18px 28px;
+    display:flex; align-items:center; justify-content:space-between;
+    flex-wrap:wrap; gap:10px;
+  }
+  .brand{ display:flex; align-items:baseline; gap:12px; }
+  .brand .eyebrow{
+    font-size:11px; letter-spacing:0.14em; color:var(--accent);
+    text-transform:uppercase; font-weight:600;
+  }
+  .brand h1{
+    margin:0; font-size:19px; font-weight:700; letter-spacing:-0.01em;
+  }
+  .status{
+    display:flex; align-items:center; gap:16px;
+    font-size:12px; color:var(--text-dim);
+  }
+  .pulse-wrap{ display:flex; align-items:center; gap:7px; }
+  .pulse{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 0 rgba(212,167,60,0.6);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{
+    0%{ box-shadow:0 0 0 0 rgba(212,167,60,0.55); }
+    70%{ box-shadow:0 0 0 7px rgba(212,167,60,0); }
+    100%{ box-shadow:0 0 0 0 rgba(212,167,60,0); }
+  }
+  .count-badge{
+    background:var(--panel); border:1px solid var(--border);
+    padding:3px 10px; border-radius:20px; color:var(--text);
+  }
+
+  main{
+    max-width:760px; margin:0 auto; padding:24px 20px 80px;
+    position:relative; z-index:1;
+  }
+
+  .toolbar{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:16px; padding:0 4px;
+  }
+  .toolbar .label{
+    font-size:11px; letter-spacing:0.1em; text-transform:uppercase;
+    color:var(--text-faint);
+  }
+  .refresh-btn{
+    background:transparent; border:1px solid var(--border); color:var(--text-dim);
+    font-size:12px; padding:6px 12px; border-radius:6px; cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  .refresh-btn:hover{ border-color:var(--accent); color:var(--accent); }
+  .refresh-btn:active{ transform:translateY(1px); }
+
+  .feed{ display:flex; flex-direction:column; gap:10px; }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-left:2px solid var(--accent-dim);
+    border-radius:8px;
+    padding:16px 18px;
+    display:flex; flex-direction:column; gap:8px;
+    transition:border-color .2s, background .2s, transform .2s;
+    animation:rise .4s ease both;
+  }
+  .card:hover{ background:var(--panel-hover); border-left-color:var(--accent); }
+  .card.is-new{ border-left-color:var(--new-tag); }
+
+  @keyframes rise{
+    from{ opacity:0; transform:translateY(6px); }
+    to{ opacity:1; transform:translateY(0); }
+  }
+
+  .card-top{
+    display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+  }
+  .card-title{
+    font-size:15px; font-weight:650; line-height:1.35; letter-spacing:-0.005em;
+  }
+  .new-tag{
+    flex-shrink:0;
+    font-size:10px; font-weight:700; letter-spacing:0.08em;
+    color:#0A0C10; background:var(--new-tag);
+    padding:2px 7px; border-radius:4px; text-transform:uppercase;
+  }
+  .card-desc{
+    font-size:13px; color:var(--text-dim); line-height:1.5;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical;
+    overflow:hidden;
+  }
+  .card-meta{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:4px; flex-wrap:wrap; gap:8px;
+  }
+  .card-date{
+    font-size:11px; color:var(--text-faint);
+  }
+  .pdf-link{
+    font-size:12px; font-weight:600; color:var(--accent);
+    text-decoration:none; display:inline-flex; align-items:center; gap:4px;
+    border-bottom:1px solid transparent;
+  }
+  .pdf-link:hover{ border-bottom-color:var(--accent); }
+
+  .empty, .error{
+    text-align:center; padding:80px 20px; color:var(--text-faint);
+  }
+  .empty .big, .error .big{ font-size:14px; color:var(--text-dim); margin-bottom:6px; }
+  .error .big{ color:#D46B6B; }
+
+  ::-webkit-scrollbar{ width:9px; }
+  ::-webkit-scrollbar-track{ background:var(--bg); }
+  ::-webkit-scrollbar-thumb{ background:var(--border); border-radius:5px; }
+  ::-webkit-scrollbar-thumb:hover{ background:var(--accent-dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="eyebrow mono">NSE · LIVE</span>
+    <h1>Market Wire</h1>
+  </div>
+  <div class="status">
+    <span class="count-badge mono" id="count">0 results</span>
+    <span class="pulse-wrap">
+      <span class="pulse"></span>
+      <span id="lastUpdated" class="mono">—</span>
+    </span>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <span class="label">Financial results · latest first</span>
+    <button class="refresh-btn mono" id="refreshBtn">↻ refresh</button>
+  </div>
+  <div class="feed" id="feed"></div>
+</main>
+
+<script>
+  const feedEl = document.getElementById('feed');
+  const countEl = document.getElementById('count');
+  const lastUpdatedEl = document.getElementById('lastUpdated');
+  const refreshBtn = document.getElementById('refreshBtn');
+
+  let knownLinks = new Set();
+  let firstLoad = true;
+
+  function timeAgo(dateStr){
+    const d = new Date(dateStr);
+    if (isNaN(d)) return dateStr || '';
+    const diffMs = Date.now() - d.getTime();
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return mins + 'm ago';
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + 'h ago';
+    const days = Math.floor(hrs / 24);
+    return days + 'd ago';
+  }
+
+  function formatAbsolute(dateStr){
+    const d = new Date(dateStr);
+    if (isNaN(d)) return '';
+    return d.toLocaleString('en-IN', {
+      day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'
+    });
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str || '';
+    return div.innerHTML;
+  }
+
+  function render(items){
+    countEl.textContent = items.length + (items.length === 1 ? ' result' : ' results');
+    lastUpdatedEl.textContent = 'updated ' + timeAgo(new Date().toISOString());
+
+    if (!items.length){
+      feedEl.innerHTML = `
+        <div class="empty">
+          <div class="big">No financial results yet</div>
+          <div>The feed is being watched — new results will appear here automatically.</div>
+        </div>`;
+      return;
+    }
+
+    feedEl.innerHTML = items.map((item, i) => {
+      const itemKey = item.title + '|' + item.pubDate;
+      const isNew = !firstLoad && !knownLinks.has(itemKey);
+      return `
+        <div class="card${isNew ? ' is-new' : ''}" style="animation-delay:${Math.min(i,8)*30}ms">
+          <div class="card-top">
+            <div class="card-title">${escapeHtml(item.title)}</div>
+            ${isNew ? '<span class="new-tag">New</span>' : ''}
+          </div>
+          ${item.description ? `<div class="card-desc">${escapeHtml(item.description)}</div>` : ''}
+          <div class="card-meta">
+            <span class="card-date mono" title="${escapeHtml(timeAgo(item.pubDate))}">${escapeHtml(formatAbsolute(item.pubDate))}</span>
+            ${item.pdfLink
+              ? `<a class="pdf-link" href="${item.pdfLink}" target="_blank" rel="noopener noreferrer">View PDF ↗</a>`
+              : `<span class="pdf-link" style="color:var(--text-faint); cursor:default;">PDF not found</span>`}
+          </div>
+        </div>`;
+    }).join('');
+
+    knownLinks = new Set(items.map(i => i.title + '|' + i.pubDate));
+    firstLoad = false;
+  }
+
+  async function loadFeed(){
+    try{
+      const res = await fetch('/api/announcements');
+      if (!res.ok) throw new Error('Request failed: ' + res.status);
+      const data = await res.json();
+      render(data);
+    }catch(err){
+      feedEl.innerHTML = `
+        <div class="error">
+          <div class="big">Couldn't load results</div>
+          <div>${escapeHtml(err.message)}</div>
+        </div>`;
+    }
+  }
+
+  refreshBtn.addEventListener('click', loadFeed);
+  loadFeed();
+  setInterval(loadFeed, 10000); // poll every 20s so latest result surfaces automatically
+</script>
+
+</body>
+</html>
