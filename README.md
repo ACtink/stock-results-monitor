@@ -12,7 +12,6 @@ npm start
 
 Visit:
 
-http://localhost:5000/scan
 
 The first version:
 - Downloads RSS
